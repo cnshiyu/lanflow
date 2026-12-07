@@ -1,0 +1,17 @@
+{
+  "name": "producer-workbench",
+  "version": "1.0.0",
+  "description": "制片工作台 - 局域网协作版",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . 制片工作台 --platform=win32 --arch=x64 --out=dist --overwrite"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-packager": "^17.1.2"
+  },
+  "dependencies": {
+    "jsdom": "^30.0.1"
+  }
+}

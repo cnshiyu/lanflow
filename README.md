@@ -1,1 +1,71 @@
-# lanflow
+# Lanflow · 局域网协作项目工作台
+
+一款基于 Electron 的通用项目管理工作台（早期名为「制片工作台」）。客户端通过局域网自动发现本机或同网段的「数据中心」，实现账号、任务、排期、审批等数据的多人实时协作，不依赖公网与第三方云服务。
+
+## 功能
+
+- **任务与排期**：任务创建、分配、状态跟踪，排期日历视图
+- **组织与权限**：部门、成员、基于 JWT 的登录鉴权，超管默认账号 `admin / admin123`（首次启动自动创建）
+- **协作细节**：标签、评论、提醒、审批流
+- **工作台管理**：工作空间备份、版本记录、客户端心跳与在线人数统计
+- **实时同步**：WebSocket 推送 + 在线状态
+- **局域网自动发现**：UDP 3723 广播，客户端无需手动填服务器地址
+- **多套皮肤**：极简白、极简黑、终末地、明日方舟、原神、崩坏星穹铁道、鸣潮
+- **系统托盘常驻**：显示本机数据中心状态与在线人数
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 桌面壳 | Electron 28 + electron-packager |
+| 前端 | 原生 HTML / CSS / JavaScript，ECharts 图表 |
+| 后端 | Node.js + Express、ws（WebSocket）、dgram（UDP） |
+| 数据 | SQLite（better-sqlite3 / sql.js） |
+| 鉴权 | JWT + bcryptjs |
+
+## 目录结构
+
+```
+main.js                 Electron 主进程（窗口、托盘、主题切换、IPC）
+preload.js              渲染进程安全桥接
+dc-child.js             数据中心子进程入口（同一 EXE 以 --dc-child 启动）
+dc-control.js           子进程启停与状态控制
+index.html              数据中心管理面板
+server/                 后端服务
+  index.js              服务入口（HTTP + WS + UDP 广播，默认端口 8899）
+  routes/               users / tasks / departments / schedules / tags /
+                        comments / reminders / approvals / workstations / workspace
+  models/database.js    SQLite 初始化与默认数据
+  middleware/           JWT 鉴权、登录保护
+  utils/xlsx-lite.js    轻量表格导入导出
+  ws.js / udp.js        WebSocket 与 UDP 发现
+UI/<主题>/              7 套界面主题，各自独立 index.html + css + js + assets
+```
+
+## 本地运行
+
+```bash
+# 1. 启动后端数据中心
+cd server
+npm install
+npm start          # http://localhost:8899
+
+# 2. 另开终端启动桌面客户端（项目根目录）
+npm install
+npm start
+```
+
+运行数据保存在 `%APPDATA%\制片工作台\data`（`workbench.db`、`settings.json`）。
+
+## 打包
+
+```bash
+npm run pack       # electron-packager 输出到 dist/（win32-x64）
+```
+
+仓库根目录的 `快速打包.bat` 为 Windows 一键打包脚本。
+
+## 说明
+
+- 仓库仅包含源码，不含 `node_modules`、打包产物与运行时数据库。
+- 可执行版（免安装 win32-x64）请在 **Releases** 页面下载。

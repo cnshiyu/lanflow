@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>FindFlow 数据中心</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei",sans-serif;background:#0d1117;color:#c9d1d9;padding:20px}
+.container{max-width:1000px;margin:0 auto}
+h1{color:#58a6ff;margin-bottom:8px}
+.sub{color:#8b949e;font-size:13px;margin-bottom:24px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;margin-bottom:16px}
+.card h3{font-size:14px;color:#58a6ff;margin-bottom:12px}
+.stat-row{display:flex;gap:16px;flex-wrap:wrap}
+.stat{background:#21262d;border-radius:6px;padding:12px 16px;min-width:120px}
+.stat .label{font-size:11px;color:#8b949e}
+.stat .value{font-size:20px;font-weight:700;color:#58a6ff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:#8b949e;padding:8px;border-bottom:1px solid #30363d;font-weight:500}
+td{padding:8px;border-bottom:1px solid #21262d;color:#c9d1d9}
+.online{display:inline-block;width:8px;height:8px;background:#3fb950;border-radius:50%;margin-right:6px}
+.offline{display:inline-block;width:8px;height:8px;background:#8b949e;border-radius:50%;margin-right:6px}
+.btn{padding:6px 14px;border:1px solid #30363d;background:#21262d;color:#c9d1d9;border-radius:6px;cursor:pointer;font-size:13px}
+.btn:hover{background:#30363d}
+.btn-primary{background:#238636;border-color:#238636;color:#fff}
+.btn-primary:hover{background:#2ea043}
+.btn-red{background:#b62324;border-color:#b62324;color:#fff}
+.btn-red:hover{background:#da3633}
+.btn-xs{padding:3px 10px;font-size:12px}
+input,select{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;border-radius:6px;padding:6px 10px;font-size:13px}
+input:focus,select:focus{outline:1px solid #58a6ff}
+.form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.form-row label{font-size:12px;color:#8b949e}
+.role-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px}
+.role-tag.admin{background:#1f6feb33;color:#58a6ff}
+.role-tag.member{background:#30363d;color:#8b949e}
+.dep-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#23863633;color:#3fb950}
+.switch{position:relative;display:inline-block;width:36px;height:20px;vertical-align:middle}
+.switch input{opacity:0;width:0;height:0}
+.switch .slider{position:absolute;cursor:pointer;inset:0;background:#30363d;border-radius:20px;transition:.2s}
+.switch .slider:before{content:"";position:absolute;height:14px;width:14px;left:3px;top:3px;background:#8b949e;border-radius:50%;transition:.2s}
+.switch input:checked + .slider{background:#238636}
+.switch input:checked + .slider:before{transform:translateX(16px);background:#fff}
+#statusBar{position:fixed;top:0;left:0;right:0;height:3px;background:#238636;transform:scaleX(0);transition:transform .3s}
+.muted{color:#8b949e;font-size:12px}
+.info-line{font-size:13px;padding:4px 0}
+.info-line b{color:#58a6ff;font-weight:600}
+</style>
+</head>
+<body>
+<div id="statusBar"></div>
+<div class="container">
+  <h1>FINDFLOW 数据中心</h1>
+  <p class="sub">集中协调客户端连接和数据存储。团队使用期间请保持本程序运行。</p>
+
+  <div class="card">
+    <h3>服务状态</h3>
+    <div class="stat-row">
+      <div class="stat"><div class="label">在线客户端</div><div class="value" id="onlineClients">-</div></div>
+      <div class="stat"><div class="label">在线用户(WS)</div><div class="value" id="onlineUsers">-</div></div>
+      <div class="stat"><div class="label">账号数</div><div class="value" id="userCount">-</div></div>
+      <div class="stat"><div class="label">部门数</div><div class="value" id="depCount">-</div></div>
+      <div class="stat"><div class="label">任务数</div><div class="value" id="taskCount">-</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>在线人员</h3>
+    <table>
+      <thead><tr><th>用户</th><th>账号</th><th>接入时间</th></tr></thead>
+      <tbody id="onlineBody"><tr><td colspan="3" style="color:#8b949e">暂无用户在线</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>客户端连接监控</h3>
+    <table>
+      <thead><tr><th>用户</th><th>计算机</th><th>地址</th><th>最后心跳</th></tr></thead>
+      <tbody id="clientsBody"><tr><td colspan="4" style="color:#8b949e">暂无客户端连接</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>部门管理</h3>
+    <div class="form-row" id="depCreateRow" style="display:none">
+      <input type="text" id="depName" placeholder="部门名称" style="width:160px">
+      <label><input type="checkbox" id="depScheduleEdit"> 允许编辑排期</label>
+      <button class="btn btn-primary btn-xs" onclick="createDepartment()">新增部门</button>
+    </div>
+    <table>
+      <thead><tr><th>部门</th><th>成员数</th><th>排期编辑权限</th><th>操作</th></tr></thead>
+      <tbody id="depBody"><tr><td colspan="4" style="color:#8b949e">-</td></tr></tbody>
+    </table>
+    <p class="muted" style="margin-top:8px">开启“排期编辑权限”后，该部门成员可在工作台中修改共享排期；未开启的部门只能查看。</p>
+  </div>
+
+  <div class="card">
+    <h3>账号管理</h3>
+    <div class="form-row" id="adminLoginRow">
+      <input type="text" id="adminUser" placeholder="管理员账号" style="width:130px">
+      <input type="password" id="adminPass" placeholder="密码" style="width:130px">
+      <button class="btn btn-primary btn-xs" onclick="adminLogin()">登录</button>
+      <span class="muted">默认 admin / admin123，登录后可管理账号与部门</span>
+    </div>
+    <div class="form-row" id="userCreateRow" style="display:none">
+      <input type="text" id="newUsername" placeholder="账号" style="width:110px">
+      <input type="text" id="newDisplayName" placeholder="姓名" style="width:100px">
+      <input type="password" id="newPassword" placeholder="密码(≥6位)" style="width:110px">
+      <select id="newRole" style="width:100px"><option value="member">成员</option><option value="admin">管理员</option></select>
+      <select id="newDepartment" style="width:130px"><option value="">未分配部门</option></select>
+      <button class="btn btn-primary btn-xs" onclick="createUser()">新增账号</button>
+      <button class="btn btn-xs" onclick="adminLogout()">退出登录</button>
+    </div>
+    <table>
+      <thead><tr><th>账号</th><th>姓名</th><th>角色</th><th>部门</th><th>创建时间</th><th>操作</th></tr></thead>
+      <tbody id="usersBody"><tr><td colspan="6" style="color:#8b949e">登录后可查看</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>版本历史</h3>
+    <div style="margin-bottom:10px"><button class="btn btn-primary" id="saveVersionBtn">手动保存版本</button></div>
+    <table>
+      <thead><tr><th>文件名</th><th>操作</th></tr></thead>
+      <tbody id="versionsBody"><tr><td colspan="2" style="color:#8b949e">暂无版本</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>服务器信息</h3>
+    <div id="serverInfo" class="muted">加载中...</div>
+  </div>
+</div>
+
+<script>
+const API = location.origin + '/api';
+let adminToken = localStorage.getItem('dc-admin-token') || '';
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken };
+}
+
+async function adminLogin() {
+  const username = document.getElementById('adminUser').value.trim();
+  const password = document.getElementById('adminPass').value;
+  try {
+    const r = await fetch(API + '/users/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username, password})
+    }).then(r => r.json());
+    if (!r.token) throw new Error(r.error || '登录失败');
+    adminToken = r.token;
+    localStorage.setItem('dc-admin-token', adminToken);
+    document.getElementById('adminPass').value = '';
+    loadAdminSections();
+  } catch (e) {
+    alert('登录失败: ' + e.message);
+  }
+}
+
+function adminLogout() {
+  adminToken = '';
+  localStorage.removeItem('dc-admin-token');
+  loadAdminSections();
+}
+
+async function loadAdminSections() {
+  const loginRow = document.getElementById('adminLoginRow');
+  const userCreateRow = document.getElementById('userCreateRow');
+  const depCreateRow = document.getElementById('depCreateRow');
+  if (!adminToken) {
+    loginRow.style.display = 'flex';
+    userCreateRow.style.display = 'none';
+    depCreateRow.style.display = 'none';
+    document.getElementById('usersBody').innerHTML = '<tr><td colspan="6" style="color:#8b949e">登录后可查看</td></tr>';
+    document.getElementById('depBody').innerHTML = '<tr><td colspan="4" style="color:#8b949e">登录后可查看</td></tr>';
+    return;
+  }
+  loginRow.style.display = 'none';
+  userCreateRow.style.display = 'flex';
+  depCreateRow.style.display = 'flex';
+  await Promise.all([loadUsers(), loadDepartments()]);
+}
+
+async function loadUsers() {
+  try {
+    const r = await fetch(API + '/users/list', {headers: authHeaders()}).then(r => r.json());
+    if (r.error) { adminLogout(); return; }
+    const tbody = document.getElementById('usersBody');
+    const deps = await fetch(API + '/departments', {headers: authHeaders()}).then(r => r.json());
+    const depOptions = '<option value="">未分配部门</option>' + (deps.departments || []).map(d =>
+      '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>').join('');
+    document.getElementById('newDepartment').innerHTML = depOptions;
+    document.getElementById('newDepartment').dataset.currentContent = depOptions;
+    if (!r.users || r.users.length === 0) {
+      safeSet('usersBody', '<tr><td colspan="6" style="color:#8b949e">暂无账号</td></tr>');
+      return;
+    }
+    const rows = r.users.map(function(u) {
+      var deptSel = depOptions.replace('value="' + (u.department_id || '') + '"', 'value="' + (u.department_id || '') + '" selected');
+      var roleTag = u.role === 'admin' ? '<span class="role-tag admin">管理员</span>' : '<span class="role-tag member">成员</span>';
+      var deptTag = u.department_name ? '<span class="dep-tag">' + escapeHtml(u.department_name) + '</span>' : '<span class="muted">未分配</span>';
+      var adminBtns = u.role !== 'admin' ?
+        '<button class="btn btn-xs" onclick="resetPassword(\'' + u.id + '\', \'' + escapeHtml(u.username) + '\')">重置密码</button>' +
+        '<button class="btn btn-xs btn-red" onclick="deleteUser(\'' + u.id + '\', \'' + escapeHtml(u.username) + '\')">删除</button>' : '';
+      return '<tr>' +
+        '<td><strong>' + escapeHtml(u.username) + '</strong></td>' +
+        '<td>' + escapeHtml(u.display_name || '-') + '</td>' +
+        '<td>' + roleTag + '</td>' +
+        '<td>' + deptTag + '</td>' +
+        '<td class="muted">' + (u.created_at || '-') + '</td>' +
+        '<td>' +
+          '<select class="btn btn-xs" style="padding:2px 6px" onchange="setUserDepartment(\'' + u.id + '\', this.value)">' + deptSel + '</select>' +
+          adminBtns +
+        '</td>' +
+      '</tr>';
+    }).join('');
+    safeSet('usersBody', rows);
+  } catch (e) {}
+}
+
+async function loadDepartments() {
+  try {
+    const r = await fetch(API + '/departments', {headers: authHeaders()}).then(r => r.json());
+    if (r.error) return;
+    const tbody = document.getElementById('depBody');
+    if (!r.departments || r.departments.length === 0) {
+      safeSet('depBody', '<tr><td colspan="4" style="color:#8b949e">暂无部门，可新增</td></tr>');
+      document.getElementById('depCount').textContent = '0';
+      return;
+    }
+    document.getElementById('depCount').textContent = r.departments.length;
+    const rows = r.departments.map(function(d) {
+      var checked = d.schedule_edit ? 'checked' : '';
+      return '<tr>' +
+        '<td><span class="dep-tag">' + escapeHtml(d.name) + '</span></td>' +
+        '<td>' + d.member_count + '</td>' +
+        '<td>' +
+          '<label class="switch">' +
+            '<input type="checkbox" ' + checked + ' onchange="toggleDeptScheduleEdit(\'' + d.id + '\', this.checked)">' +
+            '<span class="slider"></span>' +
+          '</label>' +
+        '</td>' +
+        '<td><button class="btn btn-xs btn-red" onclick="deleteDepartment(\'' + d.id + '\', \'' + escapeHtml(d.name) + '\')">删除</button></td>' +
+      '</tr>';
+    }).join('');
+    safeSet('depBody', rows);
+  } catch (e) {}
+}
+
+async function createDepartment() {
+  const name = document.getElementById('depName').value.trim();
+  if (!name) { alert('请输入部门名称'); return; }
+  const scheduleEdit = document.getElementById('depScheduleEdit').checked;
+  const r = await fetch(API + '/departments', {
+    method: 'POST', headers: authHeaders(),
+    body: JSON.stringify({name, scheduleEdit})
+  }).then(r => r.json());
+  if (r.error) { alert(r.error); return; }
+  document.getElementById('depName').value = '';
+  document.getElementById('depScheduleEdit').checked = false;
+  loadDepartments();
+  loadUsers(); // 新增后同步刷新用户列表里的部门下拉
+}
+
+async function toggleDeptScheduleEdit(id, checked) {
+  await fetch(API + '/departments/' + id, {
+    method: 'PUT', headers: authHeaders(),
+    body: JSON.stringify({scheduleEdit: checked})
+  });
+}
+
+async function deleteDepartment(id, name) {
+  if (!confirm('确定删除部门「' + name + '」？该部门成员与排期将变为未分配。')) return;
+  await fetch(API + '/departments/' + id, {method: 'DELETE', headers: authHeaders()});
+  loadDepartments();
+  loadUsers();
+}
+
+async function createUser() {
+  const body = {
+    username: document.getElementById('newUsername').value.trim(),
+    displayName: document.getElementById('newDisplayName').value.trim(),
+    password: document.getElementById('newPassword').value,
+    role: document.getElementById('newRole').value,
+    departmentId: document.getElementById('newDepartment').value || null
+  };
+  if (!body.username || !body.password) { alert('账号和密码不能为空'); return; }
+  const r = await fetch(API + '/users/create', {
+    method: 'POST', headers: authHeaders(), body: JSON.stringify(body)
+  }).then(r => r.json());
+  if (r.error) { alert(r.error); return; }
+  document.getElementById('newUsername').value = '';
+  document.getElementById('newDisplayName').value = '';
+  document.getElementById('newPassword').value = '';
+  loadUsers();
+}
+
+async function setUserDepartment(userId, departmentId) {
+  await fetch(API + '/users/' + userId + '/department', {
+    method: 'PUT', headers: authHeaders(), body: JSON.stringify({departmentId: departmentId || null})
+  });
+  loadUsers();
+}
+
+async function resetPassword(id, username) {
+  if (!confirm('确定重置「' + username + '」的密码为 123456？')) return;
+  await fetch(API + '/users/' + id + '/reset-password', {method: 'PUT', headers: authHeaders(), body: '{}'});
+  alert('密码已重置为 123456');
+}
+
+async function deleteUser(id, username) {
+  if (!confirm('确定删除账号「' + username + '」？')) return;
+  const r = await fetch(API + '/users/' + id, {method: 'DELETE', headers: authHeaders()}).then(r => r.json());
+  if (r.error) { alert(r.error); return; }
+  loadUsers();
+}
+
+function escapeHtml(text) {
+  var d = document.createElement('div');
+  d.textContent = text == null ? '' : text;
+  return d.innerHTML;
+}
+
+// 只在内容变化时才 innerHTML，避免 setInterval 重写偷 input/select 焦点
+function safeSet(id, html) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+
+async function refresh() {
+  try {
+    const bar = document.getElementById('statusBar');
+    bar.style.background = '#238636';
+    bar.style.transform = 'scaleX(0.3)';
+
+    // 健康检查
+    const health = await fetch(API + '/health').then(r => r.json());
+    document.getElementById('onlineClients').textContent = health.onlineClients || 0;
+    document.getElementById('onlineUsers').textContent = health.onlineUsers || 0;
+    document.getElementById('userCount').textContent = health.userCount || 0;
+    document.getElementById('taskCount').textContent = health.taskCount || 0;
+
+    // 在线人员（WS）
+    const online = await fetch(API + '/online').then(r => r.json());
+    const ob = document.getElementById('onlineBody');
+    if (online.users && online.users.length > 0) {
+      safeSet('onlineBody', online.users.map(u =>
+        `<tr><td><span class="online"></span>${escapeHtml(u.displayName || u.username) || u.userId}</td><td class="muted">${escapeHtml(u.username) || '-'}</td><td class="muted">${u.connectAt ? new Date(u.connectAt).toLocaleString('zh-CN') : '-'}</td></tr>`
+      ).join(''));
+    } else {
+      safeSet('onlineBody', '<tr><td colspan="3" style="color:#8b949e">暂无用户在线</td></tr>');
+    }
+
+    // 客户端列表
+    const clients = await fetch(API + '/heartbeat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: 'dashboard', name: '管理面板', computer: 'local'})
+    }).then(r => r.json());
+
+    const cb = document.getElementById('clientsBody');
+    if (clients.clients && clients.clients.length > 0) {
+      safeSet('clientsBody', clients.clients.map(c =>
+        `<tr><td><span class="online"></span>${c.name||c.id}</td><td>${c.computer||'-'}</td><td>${c.address||'-'}</td><td>${new Date(c.lastSeen).toLocaleString('zh-CN')}</td></tr>`
+      ).join(''));
+    }
+
+    // 版本列表
+    const versions = await fetch(API + '/versions').then(r => r.json());
+    if (versions.versions && versions.versions.length > 0) {
+      safeSet('versionsBody', versions.versions.slice(0, 10).map(v =>
+        `<tr><td>${v}</td><td><button class="btn" onclick="restore('${v}')">恢复</button></td></tr>`
+      ).join(''));
+    }
+
+    bar.style.transform = 'scaleX(1)';
+    setTimeout(() => bar.style.transform = 'scaleX(0)', 300);
+  } catch(e) {
+    const bar = document.getElementById('statusBar');
+    bar.style.background = '#f85149';
+    bar.style.transform = 'scaleX(1)';
+  }
+}
+
+async function loadServerInfo() {
+  try {
+    const info = await fetch(API + '/datacenter-info').then(r => r.json());
+    document.getElementById('serverInfo').innerHTML =
+      `<div class="info-line">主机名: <b>${escapeHtml(info.hostname)}</b></div>` +
+      `<div class="info-line">局域网地址: <b>${info.ips.map(ip => escapeHtml(ip) + ':' + info.port).join('　')}</b>（工作台客户端服务器地址）</div>` +
+      `<div class="info-line">自动发现: UDP 广播端口 <b>${3723}</b>（每 3 秒）</div>` +
+      `<div class="info-line">数据目录: <span class="muted">${escapeHtml(info.dataDir)}</span></div>` +
+      `<div class="info-line">数据库: <span class="muted">${escapeHtml(info.dbPath)}</span></div>` +
+      `<div class="info-line">版本: <b>v${escapeHtml(info.version)}</b></div>`;
+  } catch (e) {
+    document.getElementById('serverInfo').textContent = '加载失败';
+  }
+}
+
+async function restore(filename) {
+  if (!confirm('确定恢复此版本？当前数据将被覆盖。')) return;
+  await fetch(API + '/restore-version', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({filename})
+  });
+  refresh();
+}
+
+document.getElementById('saveVersionBtn').onclick = async function() {
+  await fetch(API + '/save-project-version', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: 'manual'})
+  });
+  refresh();
+};
+
+refresh();
+loadServerInfo();
+loadAdminSections();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

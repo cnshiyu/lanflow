@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 - 科研工作台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: "Microsoft YaHei", sans-serif; 
+      background: #0a0a0a; 
+      color: #e0e0e0; 
+      display: flex; 
+      justify-content: center; 
+      align-items: center; 
+      min-height: 100vh; 
+    }
+    .login-container { 
+      background: #1a1a1a; 
+      padding: 40px; 
+      border-radius: 12px; 
+      width: 400px; 
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5); 
+    }
+    h1 { 
+      text-align: center; 
+      margin-bottom: 30px; 
+      color: #f5a623; 
+    }
+    .form-group { 
+      margin-bottom: 20px; 
+    }
+    label { 
+      display: block; 
+      margin-bottom: 8px; 
+      font-size: 14px; 
+      color: #888; 
+    }
+    input { 
+      width: 100%; 
+      padding: 12px; 
+      background: #111; 
+      border: 1px solid #333; 
+      border-radius: 6px; 
+      color: #e0e0e0; 
+      font-size: 14px; 
+    }
+    input:focus { 
+      outline: none; 
+      border-color: #f5a623; 
+    }
+    .btn { 
+      width: 100%; 
+      padding: 14px; 
+      background: #f5a623; 
+      color: #000; 
+      border: none; 
+      border-radius: 6px; 
+      font-size: 16px; 
+      cursor: pointer; 
+      margin-top: 10px; 
+    }
+    .btn:hover { 
+      background: #e6951a; 
+    }
+    .btn-secondary { 
+      background: #333; 
+      color: #e0e0e0; 
+    }
+    .btn-secondary:hover { 
+      background: #444; 
+    }
+    .btn-link {
+      background: transparent;
+      border: 1px solid #444;
+      color: #888;
+      font-size: 13px;
+      padding: 8px 16px;
+      margin-top: 16px;
+    }
+    .btn-link:hover {
+      color: #e0e0e0;
+      border-color: #666;
+      background: transparent;
+    }
+    .error { 
+      color: #ff4d4f; 
+      font-size: 13px; 
+      margin-top: 10px; 
+      display: none; 
+    }
+    .hint { 
+      font-size: 12px; 
+      margin-top: 6px; 
+      min-height: 16px;
+    }
+    .divider {
+      text-align: center;
+      color: #444;
+      font-size: 12px;
+      margin: 24px 0 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h1>科研工作台</h1>
+    <p style="text-align:center;color:#888;font-size:13px;margin-bottom:20px;">请联系管理员获取账号</p>
+    
+    <!-- 服务器地址配置 -->
+    <div class="form-group">
+      <label>数据中心地址（留空 = 自动发现）</label>
+      <input type="text" id="serverUrl" placeholder="例如 192.168.1.100:8899">
+      <div id="modeHint" class="hint" style="color:#5fb96a"></div>
+    </div>
+
+    <!-- 登录表单 -->
+    <div id="loginForm">
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="loginUsername" placeholder="请输入用户名">
+      </div>
+      <div class="form-group">
+        <label>密码</label>
+        <input type="password" id="loginPassword" placeholder="请输入密码">
+      </div>
+      <button class="btn" onclick="handleLogin()">登录</button>
+      <div class="error" id="loginError"></div>
+    </div>
+
+    <div class="divider">— 或者 —</div>
+    <button class="btn btn-secondary" onclick="skipToLocal()">跳过，使用本地模式</button>
+    <button class="btn btn-link" id="startServerBtn" style="display:none;" onclick="startLocalServer()">🖥 在本机启动数据中心服务</button>
+
+  </div>
+
+  <script src="js/api-client.js"></script>
+  <script>
+    async function handleLogin() {
+      // 先写入服务器地址
+      var serverUrl = document.getElementById('serverUrl').value.trim();
+      apiClient.setServerUrl(serverUrl);
+
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errorEl = document.getElementById('loginError');
+
+      if (!username || !password) {
+        errorEl.textContent = '请输入用户名和密码';
+        errorEl.style.display = 'block';
+        return;
+      }
+
+      // 手动填写了地址：先探活，不可达直接提示，避免误导性的"密码错误"
+      if (serverUrl) {
+        var probe = (/^https?:\/\//.test(serverUrl) ? serverUrl : 'http://' + serverUrl).replace(/\/+$/, '') + '/api/health';
+        try {
+          var resp = await fetch(probe);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        } catch (e) {
+          errorEl.textContent = '无法连接到 ' + serverUrl + '，请检查地址（本机可在地址栏填 本机IP:8899，或清空自动发现）';
+          errorEl.style.display = 'block';
+          return;
+        }
+      }
+
+      try {
+        await apiClient.login(username, password);
+        localStorage.removeItem('wb-local-mode'); // 登录成功即退出本地模式标记
+        window.location.href = './index.html';
+      } catch (e) {
+        errorEl.textContent = e.message;
+        errorEl.style.display = 'block';
+      }
+    }
+
+    function skipToLocal() {
+      // 标记本地模式，init.js 看到该标记不再跳回登录页
+      localStorage.setItem('wb-local-mode', '1');
+      localStorage.removeItem('wb-server-url');
+      localStorage.removeItem('auth-token');
+      localStorage.removeItem('auth-user');
+      localStorage.removeItem('auth-login-time');
+      apiClient.mode = 'local';
+      apiClient.token = null;
+      apiClient.user = null;
+      window.location.href = './index.html';
+    }
+
+    // 在本机启动数据中心子进程（无需先登录，解决「登录需服务器/服务器需登录」死锁）
+    async function startLocalServer() {
+      var btn = document.getElementById('startServerBtn');
+      btn.textContent = '⏳ 正在启动数据中心…';
+      btn.disabled = true;
+      try {
+        if (!window.electronAPI || !window.electronAPI.server || !window.electronAPI.server.startChild) {
+          throw new Error('Electron 接口不可用');
+        }
+        var r = await window.electronAPI.server.startChild();
+        if (r.ok) {
+          btn.textContent = '✓ 已启动，正在重新检测…';
+          setTimeout(function () { window.location.reload(); }, 2000);
+        } else {
+          throw new Error(r.error || '启动失败');
+        }
+      } catch (e) {
+        btn.textContent = '启动失败：' + e.message;
+        btn.disabled = false;
+      }
+    }
+
+    // Enter 键登录
+    document.getElementById('loginPassword').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleLogin();
+    });
+
+    // 已登录则跳转
+    if (apiClient.isLoggedIn()) {
+      window.location.href = './index.html';
+    }
+
+    // 默认回填已保存的地址并预检模式
+    (async function prefill() {
+      var input = document.getElementById('serverUrl');
+      input.value = localStorage.getItem('wb-server-url') || '';
+      var mode = await apiClient.detectMode();
+      var hint = document.getElementById('modeHint');
+      var startBtn = document.getElementById('startServerBtn');
+
+      // 检查本机数据中心子进程是否运行（新接口 getChildStatus）
+      try {
+        if (window.electronAPI && window.electronAPI.server && window.electronAPI.server.getChildStatus) {
+          var st = await window.electronAPI.server.getChildStatus();
+          if (st && st.running) {
+            hint.textContent = '✓ 本机数据中心运行中（端口 ' + (st.port || 8899) + '），同事可连接这台电脑';
+            hint.style.color = '#5fb96a';
+            startBtn.style.display = 'none';
+            return;
+          }
+        }
+      } catch (e) {}
+
+      if (mode === 'server') {
+        hint.textContent = '✓ 已发现数据中心：' + apiClient.serverUrl;
+        hint.style.color = '#5fb96a';
+        startBtn.style.display = 'none';
+      } else {
+        hint.textContent = '未发现数据中心，可点击下方按钮在本机启动';
+        hint.style.color = '#b8860b';
+        startBtn.style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>
