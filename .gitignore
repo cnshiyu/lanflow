@@ -1,5 +1,4 @@
-node_modules/
-dist/
+/dist/
 *.log
 
 # 运行时数据（含账号库，不入库）
