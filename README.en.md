@@ -57,14 +57,14 @@ UI/<theme>/             7 UI themes, each with its own index.html + css + js + a
 
 ## Run locally
 
+Dependencies are committed to the repository, so you can run the app right after cloning; run `npm install` only if you need to reinstall them.
+
 ```bash
 # 1. Start the backend Data Center
 cd server
-npm install
 npm start          # http://localhost:8899
 
 # 2. In another terminal, start the desktop client (project root)
-npm install
 npm start
 ```
 
@@ -80,5 +80,6 @@ npm run pack       # electron-packager output in dist/ (win32-x64)
 
 ## Notes
 
-- This repository contains source code only — no `node_modules`, build artifacts or runtime databases.
+- This repository ships both source code and `node_modules`; the `electron` runtime (~226 MB) is stored with **Git LFS** — install [Git LFS](https://git-lfs.com/) before cloning, or run `git lfs pull` afterwards.
+- Build artifacts and runtime databases (`data/`, `*.db`) are not included.
 - A portable win32-x64 build is available on the **Releases** page.

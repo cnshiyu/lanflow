@@ -57,14 +57,14 @@ UI/<主题>/              7 套界面主题，各自独立 index.html + css + js
 
 ## 本地运行
 
+依赖已随仓库提供，克隆后可直接运行；如需重新安装再执行 `npm install`。
+
 ```bash
 # 1. 启动后端数据中心
 cd server
-npm install
 npm start          # http://localhost:8899
 
 # 2. 另开终端启动桌面客户端（项目根目录）
-npm install
 npm start
 ```
 
@@ -80,5 +80,6 @@ npm run pack       # electron-packager 输出到 dist/（win32-x64）
 
 ## 说明
 
-- 仓库仅包含源码，不含 `node_modules`、打包产物与运行时数据库。
+- 仓库包含源码与 `node_modules` 依赖；其中 `electron` 运行时（约 226 MB）由 **Git LFS** 托管，克隆前请先安装 [Git LFS](https://git-lfs.com/)，否则需执行一次 `git lfs pull`。
+- 不含打包产物与运行时数据库（`data/`、`*.db`）。
 - 可执行版（免安装 win32-x64）请在 **Releases** 页面下载。
